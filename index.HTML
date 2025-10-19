@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ctext%20y%3D%22.9em%22%20font-size%3D%2290%22%3E%F0%9F%97%82%EF%B8%8F%3C%2Ftext%3E%3C%2Fsvg%3E">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>陇原红迹 - 最终稳定版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        font-family: 'Inter', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+      main {
+        padding-bottom: 80px; 
+      }
+       .prose-red {
+          color: #374151;
+      }
+      .prose-red h1, .prose-red h2, .prose-red h3, .prose-red h4, .prose-red h5, .prose-red h6 {
+          color: #991b1b;
+      }
+      .prose-red strong {
+          color: #b91c1c;
+      }
+      .animate-fade-in {
+        animation: fadeIn 0.5s ease-in-out;
+      }
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "idb": "https://esm.sh/idb@8.0.0"
+  }
+}
+</script>
+ <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel" data-type="module">
+// External Imports - Handled by importmap
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import ReactDOM from 'react-dom/client';
+import { openDB } from 'idb';
+
+// --- START OF INLINED CODE ---
+
+// --- Enums and Types ---
+const Page = {
+  Home: 'Home',
+  Resources: 'Resources',
+  Study: 'Study',
+  Creator: 'Creator',
+  Planner: 'Planner',
+  Profile: 'Profile',
+};
+const ContentType = {
+  Story: 'Story',
+  ImagePrompt: 'ImagePrompt',
+  RoutePlan: 'RoutePlan',
+};
+
+// --- Data Definitions ---
+const quizDataNormal = [
+  { question: '中国工农红军第一、二、四方面军胜利会师的地点是甘肃的哪个县？', options: ['通渭县', '会宁县', '静宁县'], answer: '会宁县', explanation: '1936年10月，红军三大主力在甘肃会宁胜利会师，标志着举世闻名的二万五千里长征的结束。'},
+  { question: '被誉为“两点一存”的陕甘边革命根据地的核心区域是哪里？', options: ['哈达铺', '南梁', '腊子口'], answer: '南梁', explanation: '南梁是陕甘边革命根据地的中心，为长征中的党中央和各路红军提供了落脚点。'},
+  { question: '红军长征途中攻克的最后一道天险是哪里？', options: ['泸定桥', '腊子口', '赤水河'], answer: '腊子口', explanation: '1935年9月，红军出奇制胜，攻克天险腊子口，打开了通往陕北的道路。'},
+  { question: '“两当兵变”的主要组织者和领导者之一是？', options: ['刘志丹', '谢子长', '习仲勋'], answer: '习仲勋', explanation: '1932年4月，习仲勋等人在甘肃两当县组织和领导了国民党军一个营的武装起义，即“两当兵变”。'},
+];
+
+const quizDataHard = [
+  { question: '哈达铺整编后，红一方面军改编成的部队番号是？', options: ['中国工农红军陕甘支队', '红军北上抗日先遣队', '红十五军团'], answer: '中国工农红军陕甘支队', explanation: '1935年9月，红一方面军在哈达铺进行整编，改编为“中国工农红军陕甘支队”。'},
+  { question: '红西路军在哪次战役中遭受了几乎全军覆没的惨重失败？', options: ['一条山战斗', '临泽、高台战役', '永昌战役'], answer: '临泽、高台战役', explanation: '1937年1月，红西路军在临泽、高台地区与马家军血战，因寡不敌众、弹尽粮绝，部队遭受了毁灭性打击。'},
+  { question: '习仲勋在哪一年被选举为陕甘边区苏维埃政府主席？', options: ['1933年', '1934年', '1935年'], answer: '1934年', explanation: '1934年11月，在南梁召开的陕甘边区工农兵代表大会上，年仅21岁的习仲勋当选为陕甘边区苏维埃政府主席。'},
+  { question: '腊子口战役中，最终从悬崖攀登上去的红军部队是哪个团？', options: ['红一团', '红二师四团', '红三军团'], answer: '红二师四团', explanation: '在腊子口战役中，毛泽东亲自部署，由红二师四团（即著名的红四团）担当主攻任务，最终出奇制胜，突破天险。'},
+  { question: '甘肃境内哪次起义，打响了黄河上游武装反抗国民党的第一枪？', options: ['两当兵变', '靖远起义', '天水起义'], answer: '靖远起义', explanation: '1932年5月，由刘志丹、谢子长等人领导的靖远起义，是甘肃境内最早的大规模武装起义。'},
+];
+
+const resourcesData = {
+  '红色圣地': [
+    { title: '会宁红军会师旧址', image: 'https://youimg1.c-ctrip.com/target/100s0v000000k49qrC389.jpg', description: '全国重点文物保护单位，纪念红军三大主力胜利会师的革命圣地。', detailedDescription: '会宁红军会师旧址位于甘肃省白银市会宁县，是为纪念中国工农红军第一、二、四方面军于1936年10月在会宁胜利会师而修建的。这里是红军长征胜利的标志，是中国革命走向胜利的转折点。主要建筑有会师楼、会师塔、红军长征胜利纪念馆等。'},
+    { title: '南梁革命纪念馆', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.13829d7e294880f40e2a1e1abcf33cb0?rik=0o55EVG9jXORpQ&riu=http%3a%2f%2fwww.crt.com.cn%2fdfwh%2fdfwh%2fgs%2f201908%2fW020190829555127022067.jpg&ehk=C3U60J6qGYD%2fbU0N5vR8MN28u9s3B0IuXy98Hw%2fB6F0%3d&risl=&pid=ImgRaw&r=0', description: '位于庆阳市华池县，是陕甘边革命根据地的中心，被誉为“两点一存”的典范。', detailedDescription: '南梁革命纪念馆是为了纪念20世纪30年代，刘志丹、谢子长、习仲勋等老一辈无产阶级革命家在南梁创建的陕甘边区苏维埃政府而修建的。南梁是西北第一个红色政权，为中央红军长征提供了落脚点。'},
+    { title: '腊子口战役纪念馆', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.6115a2874e35ff789096c89e2d3bc990?rik=xZ%2fS%2b1wzB2Tr8g&riu=http%3a%2f%2fwww.d1net.com%2fuploadfile%2f2021%2f0615%2f20210615101620619.jpg&ehk=tX1u6i7fD3B1XwTz%2fR3I4dYFhW23c31N83yFjJ1c02w%3d&risl=&pid=ImgRaw&r=0', description: '位于甘南藏族自治州迭部县，纪念红军长征中攻克天险腊子口的英勇事迹。', detailedDescription: '腊子口战役是中央红军长征途中一次决定性的战役。1935年9月，红军以出其不意的战术，突破了被认为是不可逾越的天险，打开了进军陕甘的通道。纪念馆通过丰富的文物和史料，再现了当年激战的场景。'},
+    { title: '两当兵变旧址', image: 'https://pic.vjshi.com/2021-12-15/ed8a7061dc494947a3855a86ba29174b/00003.jpg?x-oss-process=style/watermark', description: '位于陇南市两当县，甘肃境内武装革命的早期重要实践之一。', detailedDescription: '两当兵变旧址主要指兵变前的秘密活动地点，如两当县邮政代办所等。1932年4月，习仲勋等人在此地组织领导了国民党部队的武装起义，虽然起义最终失败，但为党在甘肃地区开展武装斗争积累了宝贵经验，播撒了革命的火种。'},
+    { title: '榜罗镇革命遗址', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.f7d99d0a666d9e2269004e2d66e8d96c?rik=yGcF6G1X5iJ7YQ&riu=http%3a%2f%2fwww.gansudaily.com.cn%2f202105%2f31%2f20210531110036618.jpg&ehk=j8zG%2bM5d7kE7f%2fL8d3uI71TsdFk0i14o3lP7fB2fGvA%3d&risl=&pid=ImgRaw&r=0', description: '位于定西市通渭县，是红军长征途中做出重大战略决策的关键地点。', detailedDescription: '榜罗镇革命遗址主要包括毛泽东、张闻天等中央领导人的住所以及榜罗镇会议会址。1935年9月，中共中央在此召开政治局常委会议，正式决定将红军长征的落脚点放在陕北，为长征的胜利指明了方向。'}
+  ],
+  '革命文物': [
+    { title: '红军长征时期的标语', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.e25d1580ffb34cb9f215bcc5766e4d69?rik=E7q9Uu5mJqX%2brA&riu=http%3a%2f%2fwww.people.com.cn%2fmediafile%2fpci%2f20160803%2f85%2f14379373909774621581.jpg&ehk=c1Xg%2bcY3Gq0Tz8879GkR5gV5gB%2fZ9yVqIq7oW6%2fL7Sg%3d&risl=&pid=ImgRaw&r=0', description: '在甘肃各地留下的宣传革命思想、鼓舞群众斗志的标语口号。', detailedDescription: '红军在长征途中，特别是在甘肃境内，留下了大量的石刻、墨书标语。这些标语内容丰富，如“打倒土豪劣绅！”、“红军是工人农民的军队！”等，是研究红军历史和革命思想的珍贵实物资料，也是进行革命传统教育的生动教材。'},
+    { title: '陕甘边区苏维埃政府印章', image: 'https://www.gansumuseum.com/images/2020/12/23/9194092E65894155B703C78BD50A5354.jpg', description: '陕甘边区苏维埃政府使用的公章，是西北红色政权的重要象征。', detailedDescription: '这枚印章见证了陕甘边区苏维埃政府的成立和发展，是研究早期中国共产党在西北地区建立政权历史的重要文物。印章的设计体现了当时的革命特色，具有极高的历史价值。'},
+    { title: '哈达铺红军街', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.95d31fbba9a613b86117b56ba15f1578?rik=6r%2fR312W3lYn4A&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fimages%2f20180903%2f3069c9b14c324c418f760e51381c81ac.jpeg&ehk=2Lh2e04i0F8T06NcsnI%2f%2bJ46pB4H31gL%2f7y0W33S%2fS4%3d&risl=&pid=ImgRaw&r=0', description: '红军长征到达哈达铺时的重要停留地和物资补充地。', detailedDescription: '哈达铺红军街是当年红军经过哈达铺时进行休整、宣传和筹集物资的主要街道。街道两旁的药铺、商铺都曾是红军干部们的住所或指挥部。“哈达铺是长征途中的‘加油站’”这一说法的历史源头就在于此。'}
+  ],
+  '英雄人物': [
+    { title: '刘志丹', image: 'https://upload.wikimedia.org/wikipedia/commons/f/f6/Liu_Zhidan_2.jpg', description: '陕甘红军和苏区主要创建人之一，杰出的军事家。', detailedDescription: '刘志丹（1903-1936），中国工农红军高级将领，陕甘革命根据地的主要创建者之一。毛泽东曾为他题词“群众领袖，民族英雄”。'},
+    { title: '习仲勋', image: 'https://upload.wikimedia.org/wikipedia/commons/e/e4/Xi_Zhongxun_in_Yan%27an.jpg', description: '陕甘边革命根据地的主要创建者和领导者之一。', detailedDescription: '习仲勋（1913-2002），在20世纪30年代，他与刘志丹等人一起，成功创建了陕甘边革命根据地。年仅21岁时，就当选为陕甘边区苏维埃政府主席。'},
+  ],
+  '历史事件': [
+    { title: '哈达铺整编', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.fb39552ad773ed7cd75f5fe2d45ae4d8?rik=YJ2gq1FfI6J%2bwA&riu=http%3a%2f%2fwww.longnan.gov.cn%2fnewrms%2f202106%2f20210628180419262.jpg&ehk=p8e7O%2fFfW9E8p0%2b0T7P6W%2f50T79L9i3B3g6yKkG0m0w%3d&risl=&pid=ImgRaw&r=0', description: '1935年9月，中央红军进行整编，为进入陕北作准备。', detailedDescription: '长征途中的中央红军到达哈达铺后，从报纸上得知了陕北还有红军和根据地的消息，确定了落脚点。在此期间，部队进行了休整和整编，正式改编为“中国工农红军陕甘支队”。'},
+    { title: '两当兵变', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.59f27e19662d8a25d6b46cc66ce667c0?rik=yXfP8%2boS0v140g&riu=http%3a%2f%2fwww.lns.gov.cn%2fUploads%2fPicture%2f2020%2f06%2f08%2fs5edde7135e809.jpg&ehk=pM0bHlJ0SjPjJ5tQY11zHjH4s3%2bhU%2f2x4e0mH30qR%2bE%3d&risl=&pid=ImgRaw&r=0', description: '1932年，习仲勋等人组织的国民党军队起义。', detailedDescription: '1932年4月，在中共陕西省委的领导下，习仲勋等人在甘肃两当县组织和领导了国民党军一个营的武装起义，即“两当兵变”。'},
+    { title: '榜罗镇决策', image: 'https://ts1.cn.mm.bing.net/th/id/R-C.532bc9b41a8eacbda4e4929c005d29b4?rik=4R4g0h6eW2c%2f%2fg&riu=http%3a%2f%2fimg.cyol.com%2fimg%2f20210609%2fimg_1623223035_1_12_50_192_228_1050_644.jpg&ehk=w%2f%2b%2fT%2bH8XJtU80O0cK2x1j%2f9u1I8X6lVl5vU4d%2bq7%2bM%3d&risl=&pid=ImgRaw&r=0', description: '1935年9月，中共中央决定将长征落脚点放在陕北。', detailedDescription: '1935年9月27日，中共中央政治局常委在通渭县榜罗镇召开会议，正式决定改变俄界会议的战略方针，将中共中央和陕甘支队的落脚点放在陕北，以领导全国的革命。'}
+  ]
+};
+
+// --- Services (Database, Auth, Dummy AI) ---
+const DB_NAME_OFFLINE = 'LongYuanHongJiDB_Final_Stable';
+const USER_STORE_NAME_OFFLINE = 'userStore_Final_Stable';
+const DB_VERSION_OFFLINE = 1;
+let dbPromise_offline = null;
+
+const initDB = () => {
+  if (!dbPromise_offline) {
+    dbPromise_offline = openDB(DB_NAME_OFFLINE, DB_VERSION_OFFLINE, {
+      upgrade(db) {
+        if (!db.objectStoreNames.contains(USER_STORE_NAME_OFFLINE)) {
+          db.createObjectStore(USER_STORE_NAME_OFFLINE, { keyPath: 'username' });
+        }
+      },
+    });
+  }
+  return dbPromise_offline;
+};
+
+const registerUser = async (username, password) => {
+  try {
+    const db = await initDB();
+    const tx = db.transaction(USER_STORE_NAME_OFFLINE, 'readwrite');
+    const existingUser = await tx.store.get(username);
+    if (existingUser) {
+      await tx.done;
+      return { success: false, message: '该用户名已被注册' };
+    }
+    await tx.store.put({ username, password });
+    await tx.done;
+    return { success: true };
+  } catch (error) {
+    console.error("Offline DB Error (Register):", error);
+    return { success: false, message: '注册时发生数据库错误' };
+  }
+};
+
+const loginUser = async (username, password) => {
+  try {
+    const db = await initDB();
+    const user = await db.get(USER_STORE_NAME_OFFLINE, username);
+    if (!user || user.password !== password) {
+      return { success: false, message: '用户名或密码错误' };
+    }
+    return { success: true };
+  } catch (error) {
+    console.error("Offline DB Error (Login):", error);
+    return { success: false, message: '登录时发生数据库错误' };
+  }
+};
+
+const generateContent = async (prompt, contentType) => {
+    alert("注意：这是一个离线演示版本，实时AI功能已禁用。如需体验完整功能，请在开发环境中配置API密钥并运行后端服务。");
+    if (contentType === ContentType.RoutePlan) {
+        return `### 关于“${prompt}”的模拟路线规划\n\n**第一天：**\n*   抵达目的地，入住酒店。\n*   参观市中心革命纪念广场。\n\n**第二天：**\n*   前往核心红色圣地，进行深度学习和参观。`;
+    }
+    return `这是一个关于“${prompt}”的AI模拟回复。\n\n在离线演示版本中，实时AI生成功能已被禁用。`;
+};
+
+// --- Components ---
+const LoadingSpinner = () => (<svg className="animate-spin h-10 w-10 text-red-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>);
+const Footer = () => (<footer className="bg-red-900 text-white text-center p-4 mt-auto shadow-inner"><p>&copy; 2025 陇原红迹 - 红色甘肃数字交互平台. 保留所有权利.</p></footer>);
+const Header = ({ onLogout }) => (<header className="bg-red-800 shadow-md sticky top-0 z-10"><div className="container mx-auto px-4 py-4 flex justify-between items-center text-white"><div className="text-center flex-grow"><h1 className="text-2xl md:text-3xl font-bold tracking-wider">陇原红迹</h1><p className="text-xs md:text-sm text-yellow-300">红色甘肃数字交互平台</p></div><button onClick={onLogout} className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded transition-colors duration-200">退出</button></div></header>);
+
+const LoginPage = ({ onLogin, onSwitchToRegister }) => {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const handleLoginAttempt = async (e) => {
+    e.preventDefault(); setError(''); setIsLoggingIn(true);
+    try {
+        const result = await loginUser(username, password);
+        if (result.success) onLogin(); else setError(result.message);
+    } catch (err) { setError('登录时发生未知错误。'); } finally { setIsLoggingIn(false); }
+  };
+  return (<div className="min-h-screen bg-red-900 flex items-center justify-center p-4 bg-cover bg-center" style={{backgroundImage: "url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800')"}}><div className="absolute inset-0 bg-black opacity-50"></div><div className="relative bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg p-8 rounded-2xl shadow-2xl w-full max-w-md text-white text-center border border-white/30"><h1 className="text-4xl font-bold mb-2">陇原红迹</h1><p className="text-lg text-yellow-300 mb-8">红色甘肃数字交互平台</p><form onSubmit={handleLoginAttempt}><div className="space-y-6"><input type="text" value={username} onChange={(e) => setUsername(e.target.value)} className="w-full bg-white/30 p-3 rounded-lg focus:ring-2 focus:ring-yellow-400 placeholder-white/70" placeholder="用户名"/><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-white/30 p-3 rounded-lg focus:ring-2 focus:ring-yellow-400 placeholder-white/70" placeholder="密码"/></div>{error && <p className="mt-4 text-sm text-red-300">{error}</p>}<button type="submit" disabled={isLoggingIn} className="mt-10 w-full bg-red-600 hover:bg-red-700 p-3 rounded-lg font-bold transition transform hover:scale-105 disabled:bg-gray-400">{isLoggingIn ? '登录中...' : '登录'}</button></form><p className="mt-6 text-sm">还没有账户？ <button onClick={onSwitchToRegister} className="font-semibold text-yellow-300 hover:underline">立即注册</button></p></div></div>);
+};
+
+const RegisterPage = ({ onSwitchToLogin }) => {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isRegistering, setIsRegistering] = useState(false);
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    if (!username || !password) { setError('用户名和密码不能为空'); return; }
+    if (password !== confirmPassword) { setError('两次输入的密码不匹配'); return; }
+    setError(''); setIsRegistering(true);
+    try {
+      const result = await registerUser(username, password);
+      if (result.success) { alert('注册成功！请登录。'); onSwitchToLogin(); } else { setError(result.message); }
+    } catch (err) { setError('注册时发生未知错误。'); } finally { setIsRegistering(false); }
+  };
+  return (<div className="min-h-screen bg-red-900 flex items-center justify-center p-4 bg-cover bg-center" style={{backgroundImage: "url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800')"}}><div className="absolute inset-0 bg-black opacity-50"></div><div className="relative bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg p-8 rounded-2xl shadow-2xl w-full max-w-md text-white text-center border border-white/30"><h1 className="text-4xl font-bold mb-2">创建账户</h1><p className="text-lg text-yellow-300 mb-8">加入陇原红迹平台</p><form onSubmit={handleRegister}><div className="space-y-6"><input type="text" value={username} onChange={(e) => setUsername(e.target.value)} className="w-full bg-white/30 p-3 rounded-lg focus:ring-2 focus:ring-yellow-400 placeholder-white/70" placeholder="请输入用户名"/><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-white/30 p-3 rounded-lg focus:ring-2 focus:ring-yellow-400 placeholder-white/70" placeholder="请输入密码"/><input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full bg-white/30 p-3 rounded-lg focus:ring-2 focus:ring-yellow-400 placeholder-white/70" placeholder="请再次输入密码"/></div>{error && <p className="mt-4 text-sm text-red-300">{error}</p>}<button type="submit" disabled={isRegistering} className="mt-10 w-full bg-red-600 hover:bg-red-700 p-3 rounded-lg font-bold transition transform hover:scale-105 disabled:bg-gray-400">{isRegistering ? '注册中...' : '注册'}</button></form><p className="mt-6 text-sm">已有账户？ <button onClick={onSwitchToLogin} className="font-semibold text-yellow-300 hover:underline">立即登录</button></p></div></div>);
+};
+
+const FeatureCard = ({ title, description, onClick, icon }) => (<button onClick={onClick} className="bg-white p-6 rounded-xl shadow-lg border text-left hover:shadow-xl hover:-translate-y-1 transition-all w-full"><div className="flex items-start space-x-4"><div className="bg-red-100 text-red-700 p-3 rounded-full">{icon}</div><div><h3 className="text-xl font-bold">{title}</h3><p className="text-gray-600 mt-1">{description}</p></div></div></button>);
+const HomePage = ({ setPage }) => (<div className="space-y-6"><div className="text-center bg-white p-6 rounded-xl shadow-md"><h2 className="text-3xl font-bold text-red-800">欢迎来到 陇原红迹</h2><p className="text-gray-600 mt-2">探索甘肃的红色记忆，开启您的数字文化之旅。</p></div><div className="grid grid-cols-1 md:grid-cols-2 gap-6"><FeatureCard title="红色资源库" description="查阅圣地、文物、人物、事件" onClick={() => setPage(Page.Resources)} icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>} /><FeatureCard title="红色研学助手" description="知识闯关、路线推荐" onClick={() => setPage(Page.Study)} icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l5.447 2.724A1 1 0 0021 16.382V5.618a1 1 0 00-1.447-.894L15 7m-6 10h6M9 7h6" /></svg>} /><FeatureCard title="AI 内容创作" description="生成故事、图像，激发红色创意" onClick={() => setPage(Page.Creator)} icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>} /><FeatureCard title="智能路线规划" description="AI定制您的专属红色旅游路线" onClick={() => setPage(Page.Planner)} icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>} /></div></div>);
+
+const NavigationBar = ({ currentPage, setPage }) => {
+  const navItems = [{ id: Page.Home, label: '首页' }, { id: Page.Resources, label: '红色资源库' }, { id: Page.Study, label: '红色研学' }, { id: Page.Creator, label: 'AI创作' }, { id: Page.Planner, label: '路线规划' }, { id: Page.Profile, label: '个人中心' }];
+  return (<aside className="w-full md:w-64 bg-white p-4 rounded-xl shadow-lg border flex-shrink-0"><nav className="space-y-2">{navItems.map(item => (<button key={item.id} onClick={() => setPage(item.id)} className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${ currentPage === item.id ? 'bg-red-700 text-white shadow' : 'text-gray-700 hover:bg-red-100' }`}>{item.label}</button>))}</nav></aside>);
+};
+
+const ResourceDetailPage = ({ item, onBack }) => (<div className="bg-white p-6 rounded-xl shadow-lg border w-full max-w-4xl mx-auto animate-fade-in"><div className="flex items-center mb-6 border-b pb-3"><button onClick={onBack} className="p-2 rounded-full hover:bg-gray-100 mr-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg></button><h2 className="text-3xl font-bold text-red-800">{item.title}</h2></div><div className="space-y-6">{item.image && <div className="w-full h-64 bg-gray-100 rounded-lg shadow-md overflow-hidden"><img src={item.image} alt={item.title} className="w-full h-full object-cover" /></div>}<div className="prose prose-red max-w-none" dangerouslySetInnerHTML={{ __html: (item.detailedDescription || item.description).replace(/\n/g, '<br />') }} /></div></div>);
+const ResourceCard = ({ item, onSelect }) => (<div onClick={onSelect} className="bg-white rounded-xl shadow-lg border overflow-hidden group cursor-pointer transform hover:-translate-y-1 transition-transform"><div className="h-48 bg-gray-200"><img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" /></div><div className="p-4"><h3 className="text-lg font-bold">{item.title}</h3><p className="text-sm text-gray-600 mt-2">{item.description}</p></div></div>);
+const ResourcesPage = () => {
+  const [activeCategory, setActiveCategory] = useState('红色圣地');
+  const [selectedItem, setSelectedItem] = useState(null);
+  if (selectedItem) return <ResourceDetailPage item={selectedItem} onBack={() => setSelectedItem(null)} />;
+  return (<div className="w-full max-w-7xl mx-auto space-y-6"><div className="bg-white p-4 rounded-xl shadow-md border"><h2 className="text-2xl font-bold text-red-800 text-center">红色资源库</h2><p className="text-gray-600 mt-1 text-center">查阅红色圣地、革命文物、英雄人物与历史事件的详细资料。</p><div className="mt-6 flex justify-center flex-wrap gap-2 pb-2 border-b-2">{Object.keys(resourcesData).map(c => (<button key={c} onClick={() => setActiveCategory(c)} className={`px-4 py-2 text-sm font-semibold rounded-full ${ activeCategory === c ? 'bg-red-700 text-white shadow' : 'text-gray-600 hover:bg-red-100' }`}>{c}</button>))}</div></div><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">{resourcesData[activeCategory].map(item => <ResourceCard key={item.title} item={item} onSelect={() => setSelectedItem(item)} />)}</div></div>);
+};
+
+const StudyPage = () => {
+  const [mode, setMode] = useState('selection');
+  const [difficulty, setDifficulty] = useState('normal');
+  const [idx, setIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [answer, setAnswer] = useState(null);
+  const [showExp, setShowExp] = useState(false);
+  const quiz = difficulty === 'hard' ? quizDataHard : quizDataNormal;
+  const q = quiz[idx];
+  const selectDifficulty = (level) => { setDifficulty(level); setIdx(0); setScore(0); setAnswer(null); setShowExp(false); setMode('quiz'); };
+  const selectAnswer = (opt) => { if(showExp) return; setAnswer(opt); setShowExp(true); if (opt === q.answer) setScore(s => s + 1); };
+  const nextQ = () => { setShowExp(false); setAnswer(null); if (idx < quiz.length - 1) setIdx(i => i + 1); else setMode('finished'); };
+  const btnClass = (opt) => { if (!showExp) return 'bg-white hover:bg-red-100'; if (opt === q.answer) return 'bg-green-200'; if (opt === answer) return 'bg-red-200'; return 'bg-white opacity-60'; };
+  if (mode === 'selection') return (<div className="bg-white p-8 rounded-xl shadow-lg border text-center animate-fade-in"><h2 className="text-3xl font-bold text-red-800">选择挑战难度</h2><p className="text-gray-600 mt-2 mb-8">开始知识闯关之旅。</p><div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto"><button onClick={()=>selectDifficulty('normal')} className="p-6 border-2 rounded-lg hover:border-red-500 transition-all transform hover:scale-105"><h3 className="text-2xl font-bold">普通模式</h3><p className="mt-2">涵盖核心知识点。</p></button><button onClick={()=>selectDifficulty('hard')} className="p-6 border-2 rounded-lg hover:border-red-700 transition-all transform hover:scale-105"><h3 className="text-2xl font-bold text-red-800">困难模式</h3><p className="mt-2">挑战深度历史细节。</p></button></div></div>);
+  if (mode === 'finished') return (<div className="bg-white p-8 rounded-xl shadow-lg border text-center"><h2 className="text-3xl font-bold text-red-800">闯关完成！</h2><p className="text-xl mt-4">您在{difficulty==='hard'?'困难':'普通'}模式得分: <span className="font-bold text-green-600">{score}</span> / {quiz.length}</p><button onClick={()=>setMode('selection')} className="mt-8 px-8 py-3 bg-red-700 text-white font-bold rounded-full hover:bg-red-800">再试一次</button></div>);
+  return (<div className="bg-white p-8 rounded-xl shadow-lg border animate-fade-in"><h2 className="text-3xl font-bold text-red-800 text-center mb-2">知识闯关 ({difficulty})</h2><p className="text-center text-gray-600 mb-6">题目 {idx + 1} / {quiz.length}</p><p className="text-xl font-semibold min-h-[60px] mb-4">{q.question}</p><div className="space-y-3">{q.options.map(o => (<button key={o} onClick={()=>selectAnswer(o)} disabled={showExp} className={`w-full text-left p-4 rounded-lg border-2 ${btnClass(o)}`}>{o}</button>))}</div>{showExp && <div className="mt-6 p-4 bg-yellow-100 border-l-4 border-yellow-400 animate-fade-in"><p className="font-bold">{answer === q.answer ? '回答正确！' : '回答错误。'}</p><p className="mt-1">{q.explanation}</p></div>}{showExp && <div className="mt-8 text-center"><button onClick={nextQ} className="px-8 py-3 bg-red-700 text-white font-bold rounded-full hover:bg-red-800">{idx < quiz.length - 1 ? '下一题' : '查看结果'}</button></div>}</div>);
+};
+
+const CreatorPage = () => {
+  const [prompt, setPrompt] = useState('');
+  const [result, setResult] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const handleGenerate = useCallback(async () => {
+    setIsLoading(true); setResult(null);
+    try { const res = await generateContent(prompt, ContentType.Story); setResult(res); } 
+    catch(e){} 
+    finally { setIsLoading(false); }
+  }, [prompt]);
+  return (<div className="w-full max-w-4xl mx-auto space-y-8"><div className="text-center bg-white p-4 rounded-xl shadow-md"><h2 className="text-2xl font-bold text-red-800">AI 内容创作</h2><p className="text-gray-600 mt-1">将红色历史转化为生动的故事。</p></div><div className="bg-white p-6 rounded-xl shadow-lg border"><label className="block text-lg font-semibold mb-4">请输入您的创意主题</label><textarea value={prompt} onChange={(e)=>setPrompt(e.target.value)} placeholder="例如：会宁会师的感人瞬间" className="w-full h-32 p-4 border rounded-lg focus:ring-2 focus:ring-red-500"/> <div className="mt-6 text-center"><button onClick={handleGenerate} disabled={isLoading || !prompt} className="px-8 py-3 bg-red-700 text-white font-bold rounded-full hover:bg-red-800 disabled:bg-gray-400">{isLoading ? '生成中...' : '开始创作'}</button></div></div>{isLoading && <div className="bg-white p-6 rounded-xl shadow-lg flex items-center justify-center min-h-[200px]"><LoadingSpinner /><p className="ml-4">AI创作中...</p></div>}{result && <div className="bg-white p-6 rounded-xl shadow-lg animate-fade-in"><h2 className="text-2xl font-bold text-red-800 mb-4">创作结果</h2><p className="whitespace-pre-wrap">{result}</p></div>}</div>);
+};
+
+const PlannerPage = () => {
+  const [request, setRequest] = useState('');
+  const [plan, setPlan] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const handleGenerate = useCallback(async () => {
+    setIsLoading(true); setPlan(null);
+    try { const res = await generateContent(request, ContentType.RoutePlan); setPlan(res); } 
+    catch(e){}
+    finally { setIsLoading(false); }
+  }, [request]);
+  return (<div className="w-full max-w-4xl mx-auto space-y-8"><div className="text-center bg-white p-4 rounded-xl shadow-md"><h2 className="text-2xl font-bold text-red-800">智能路线规划</h2><p className="text-gray-600 mt-1">AI为您定制红色旅游行程</p></div><div className="bg-white p-6 rounded-xl shadow-lg border"><label className="block text-lg font-semibold mb-4">请输入您的需求</label><textarea value={request} onChange={(e)=>setRequest(e.target.value)} placeholder="例如：3天，从兰州出发，参观会宁会师旧址" className="w-full h-32 p-4 border rounded-lg focus:ring-2 focus:ring-red-500" /><div className="mt-6 text-center"><button onClick={handleGenerate} disabled={isLoading || !request} className="px-8 py-3 bg-red-700 text-white font-bold rounded-full hover:bg-red-800 disabled:bg-gray-400">{isLoading ? '规划中...' : '生成路线'}</button></div></div>{isLoading && <div className="bg-white p-6 rounded-xl shadow-lg flex items-center justify-center min-h-[200px]"><LoadingSpinner /><p className="ml-4">AI规划中...</p></div>}{plan && <div className="bg-white p-6 rounded-xl shadow-lg animate-fade-in"><h2 className="text-2xl font-bold text-red-800 mb-4">您的专属路线</h2><div className="prose prose-red max-w-none" dangerouslySetInnerHTML={{ __html: plan.replace(/\n/g, '<br />') }} /></div>}</div>);
+};
+
+const ProfilePage = () => {
+    const [viewMode, setViewMode] = useState('profile');
+    const [showSuccess, setShowSuccess] = useState(false);
+    const [nickname, setNickname] = useState('陇原星火');
+    const handleFeedbackSubmitted = () => { setShowSuccess(true); setTimeout(() => setShowSuccess(false), 3000); };
+    if (viewMode === 'feedback') return <div className="bg-white p-6 rounded-xl shadow-lg border w-full text-center"><h2 className="text-2xl font-bold text-red-800">意见反馈</h2><p className="my-4">感谢您的意见！此功能为演示版。</p><button onClick={()=>{ handleFeedbackSubmitted(); setViewMode('profile'); }} className="px-6 py-2 bg-red-700 text-white rounded-full">返回</button></div>;
+    return (<div className="bg-white p-6 rounded-xl shadow-lg border w-full max-w-2xl mx-auto space-y-6"><div className="text-center"><img className="w-24 h-24 rounded-full mx-auto border-4 border-red-200" src={`https://api.dicebear.com/8.x/initials/svg?seed=${nickname}`} alt="Avatar" /><h2 className="text-2xl font-bold text-red-800 mt-4">{nickname}</h2><p className="text-gray-500">138****8888</p></div>{showSuccess && <div className="p-3 bg-green-100 text-green-800 rounded-lg text-center animate-fade-in">反馈已提交！</div>}<div className="border-t pt-4"><button onClick={()=>setViewMode('feedback')} className="w-full text-left p-3 hover:bg-gray-100 rounded-lg">意见反馈</button><button onClick={() => alert('此功能正在开发中')} className="w-full text-left p-3 hover:bg-gray-100 rounded-lg">关于我们</button></div></div>);
+};
+
+
+// --- Main App Component ---
+function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+  const [currentPage, setCurrentPage] = useState(Page.Home);
+
+  const handleLogin = () => setIsLoggedIn(true);
+  const handleLogout = () => { setIsLoggedIn(false); setShowRegister(false); setCurrentPage(Page.Home); };
+  
+  if (!isLoggedIn) {
+    if (showRegister) return <RegisterPage onSwitchToLogin={() => setShowRegister(false)} />;
+    return <LoginPage onLogin={handleLogin} onSwitchToRegister={() => setShowRegister(true)} />;
+  }
+
+  const renderPage = () => {
+    switch (currentPage) {
+      case Page.Home: return <HomePage setPage={setCurrentPage} />;
+      case Page.Resources: return <ResourcesPage />;
+      case Page.Study: return <StudyPage />;
+      case Page.Creator: return <CreatorPage />;
+      case Page.Planner: return <PlannerPage />;
+      case Page.Profile: return <ProfilePage />;
+      default: return <HomePage setPage={setCurrentPage} />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 font-sans flex flex-col">
+      <Header onLogout={handleLogout} />
+      <main className="flex-grow container mx-auto p-4 md:p-6">
+        <div className="flex flex-col md:flex-row gap-6 items-start">
+          <NavigationBar currentPage={currentPage} setPage={setCurrentPage} />
+          <div className="flex-grow w-full">{renderPage()}</div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+// --- Root Render ---
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+const root = ReactDOM.createRoot(rootElement);
+root.render(<React.StrictMode><App /></React.StrictMode>);
+</script>
+  </body>
+</html>--- START OF FILE .env.example ---
+
+# This is an example file.
+# To run the backend server, create a .env file in the root directory
+# and add your Gemini API key.
+# You can get your key from Google AI Studio: https://aistudio.google.com/app/apikey
+
+API_KEY=YOUR_GEMINI_API_KEY_HERE
